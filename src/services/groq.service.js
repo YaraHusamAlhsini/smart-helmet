@@ -3,7 +3,8 @@ const OpenAI = require('openai');
 
 const client = new OpenAI({
     apiKey: process.env.GROQ_API_KEY,
-    baseURL: 'https://api.groq.com/openai/v1'
+    baseURL: 'https://api.groq.com/openai/v1',
+    timeout: 15000
 });
 
 const generateResponse = async ({ userText, systemInstruction }) => {
@@ -97,7 +98,11 @@ Return only data matching the required JSON structure.`
         throw new Error('AI returned an empty response');
     }
 
-    return JSON.parse(content);
+    try {
+        return JSON.parse(content);
+    } catch (error) {
+        throw new Error('INVALID_AI_JSON');
+    }
 };
 
 module.exports = {

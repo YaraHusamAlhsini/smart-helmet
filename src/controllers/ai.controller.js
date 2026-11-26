@@ -1,22 +1,34 @@
 
 const { generateResponse } = require('../services/groq.service');
 const { acceptOrder } = require('../services/order.service');
+const prisma = require('../prisma');
 
 const chat = async (req, res) => {
     try {
         const userId = req.user.id;
-        const { text } = req.body;
+        const {
+            text,
+            rawInput,
+            deviceId = '',
+            source = 'voice'
+        } = req.body;
 
-        // Validate incoming data
-        if (!text || typeof text !== 'string' || !text.trim()) {
+        const userText = rawInput || text;
+
+        if (!userText || typeof userText !== 'string' || !userText.trim()) {
             return res.status(400).json({
-                error: 'text is required'
+                error: 'rawInput or text is required'
             });
         }
 
-        // Get structured response from AI
+        if (!['voice', 'gesture'].includes(source)) {
+            return res.status(400).json({
+                error: 'Invalid source'
+            });
+        }
+
         const result = await generateResponse({
-            userText: text,
+            userText: userText.trim(),
             systemInstruction: `
                 You are J.A.R.V.I.S., the intelligent assistant
                 of the Smart Helmet System.
@@ -24,45 +36,85 @@ const chat = async (req, res) => {
             `
         });
 
-        // Handle normal conversation
+        let action = '';
+        let targetId = '';
+
         if (result.type === 'CASUAL_CHAT') {
-            return res.status(200).json({
-                userId,
-                type: result.type,
-                reply: result.reply
-            });
-        }
-
-        // Handle operational commands
-        if (result.type === 'OPERATIONAL_COMMAND') {
-
-            // Accept delivery order
+            action = 'casual_chat';
+        } else if (result.type === 'OPERATIONAL_COMMAND') {
             if (result.action === 'accept') {
-
-                const orderResult = await acceptOrder({
-                    orderId: result.targetId,
-                    userId
-                });
-
-                return res.status(200).json({
-                    userId,
-                    type: result.type,
-                    action: result.action,
-                    ...orderResult
+                action = 'accept_delivery';
+                targetId = result.targetId;
+            } else {
+                return res.status(400).json({
+                    error: 'Unsupported operational action'
                 });
             }
-
+        } else {
             return res.status(400).json({
-                error: 'Unsupported operational action'
+                error: 'Unknown AI response type'
             });
         }
 
-        return res.status(400).json({
-            error: 'Unknown AI response type'
+        await prisma.voiceCommandLog.create({
+            data: {
+                riderId: userId,
+                transcript: userText.trim(),
+                intent: action,
+                confidence: result.confidence
+            }
         });
+
+        const assistantCommand = {
+            type: 'assistant_command',
+            deviceId,
+            timestamp: Math.floor(Date.now() / 1000),
+            source,
+            rawInput: userText.trim(),
+            intent: {
+                action,
+                targetId,
+                confidence: result.confidence
+            }
+        };
+
+        if (result.type === 'CASUAL_CHAT') {
+            return res.status(200).json({
+                ...assistantCommand,
+                speechText: result.reply
+            });
+        }
+
+        if (action === 'accept_delivery') {
+            const orderResult = await acceptOrder({
+                orderId: targetId,
+                userId
+            });
+
+            return res.status(200).json({
+                ...assistantCommand,
+                result: orderResult
+            });
+        }
 
     } catch (error) {
         console.error('AI Chat Error:', error.message);
+
+        if (error.message === 'INVALID_AI_JSON') {
+            return res.status(502).json({
+                error: 'AI returned an invalid JSON response'
+            });
+        }
+
+        if (
+            error.name === 'APIConnectionTimeoutError' ||
+            error.code === 'ETIMEDOUT' ||
+            error.code === 'ECONNABORTED'
+        ) {
+            return res.status(504).json({
+                error: 'AI service timeout'
+            });
+        }
 
         if (error.message === 'ORDER_NOT_FOUND') {
             return res.status(404).json({
