@@ -25,7 +25,7 @@ const items: NavItem[] = [
 
 export default function Sidebar() {
   return (
-    <aside className="flex w-[200px] shrink-0 flex-col border-r border-line bg-white px-4 py-6">
+    <aside className="flex w-[230px] shrink-0 flex-col border-r border-line bg-white px-4 py-6">
       <p className="mb-3 px-2 text-[11px] tracking-widest text-muted">WORKSPACE</p>
 
       <nav className="flex flex-col gap-1.5">
@@ -40,7 +40,7 @@ export default function Sidebar() {
               }
             >
               <Icon size={18} />
-              <span className="flex-1">{item.label}</span>
+              <span className="flex-1 whitespace-nowrap">{item.label}</span>
               {item.badge ? (
                 <span className="rounded-full bg-accent px-2 text-xs text-ink">
                   {item.badge}
