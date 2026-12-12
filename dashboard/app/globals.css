@@ -29,3 +29,14 @@ body {
   color: var(--foreground);
   font-family: var(--font-fredoka), system-ui, sans-serif;
 }
+.leaflet-tooltip.sos-tooltip {
+  background: #d9ef76;
+  border: 0;
+  color: #121212;
+  font-weight: 500;
+  box-shadow: none;
+}
+
+.leaflet-tooltip.sos-tooltip::before {
+  display: none;
+}

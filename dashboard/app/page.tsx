@@ -1,8 +1,7 @@
 import LiveClock from "../components/LiveClock";
-import MapPanel from "../components/MapPanel";
+import LiveFleet from "../components/LiveFleet";
 import Sidebar from "../components/Sidebar";
 import TopBar from "../components/TopBar";
-import FleetDebug from "../components/FleetDebug";
 
 export default function Home() {
   return (
@@ -20,9 +19,8 @@ export default function Home() {
           </div>
 
           <div className="mt-6">
-            <MapPanel />
+            <LiveFleet />
           </div>
-          <FleetDebug />
         </main>
       </div>
     </div>

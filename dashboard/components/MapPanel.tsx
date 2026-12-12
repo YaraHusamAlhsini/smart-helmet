@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import type { MapRider } from "../lib/types";
 
 const LiveMap = dynamic(() => import("./LiveMap"), {
   ssr: false,
@@ -11,10 +12,14 @@ const LiveMap = dynamic(() => import("./LiveMap"), {
   ),
 });
 
-export default function MapPanel() {
+type MapPanelProps = {
+  riders?: MapRider[];
+};
+
+export default function MapPanel({ riders = [] }: MapPanelProps) {
   return (
     <div className="h-[480px] overflow-hidden rounded-3xl border border-line bg-white">
-      <LiveMap />
+      <LiveMap riders={riders} />
     </div>
   );
 }

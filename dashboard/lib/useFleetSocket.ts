@@ -1,21 +1,53 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { isTelemetryMessage, type Rider } from "./types";
+import { useCallback, useEffect, useState } from "react";
+import { LOW_BATTERY_THRESHOLD } from "./status";
+import {
+  isSosMessage,
+  isTelemetryMessage,
+  type FleetEvent,
+  type Rider,
+  type SosAlert,
+} from "./types";
 
 const WS_URL = process.env.NEXT_PUBLIC_WS_URL ?? "ws://localhost:8090";
 const RECONNECT_DELAY_MS = 2000;
+const MAX_EVENTS = 30;
 
 export type ConnectionStatus = "connecting" | "open" | "closed";
+
+let eventCounter = 0;
 
 export function useFleetSocket() {
   const [status, setStatus] = useState<ConnectionStatus>("connecting");
   const [riders, setRiders] = useState<Record<string, Rider>>({});
+  const [sos, setSos] = useState<Record<string, SosAlert>>({});
+  const [events, setEvents] = useState<FleetEvent[]>([]);
+
+  const acknowledgeSos = useCallback((deviceId: string) => {
+    setSos((prev) =>
+      prev[deviceId]
+        ? { ...prev, [deviceId]: { ...prev[deviceId], acknowledged: true } }
+        : prev
+    );
+  }, []);
 
   useEffect(() => {
     let socket: WebSocket | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
+    const lowBattery = new Set<string>();
+    const sosActive = new Set<string>();
+
+    const pushEvent = (e: Omit<FleetEvent, "id" | "time">) => {
+      eventCounter += 1;
+      const event: FleetEvent = {
+        ...e,
+        id: String(eventCounter),
+        time: Date.now(),
+      };
+      setEvents((prev) => [event, ...prev].slice(0, MAX_EVENTS));
+    };
 
     const connect = () => {
       socket = new WebSocket(WS_URL);
@@ -39,13 +71,73 @@ export function useFleetSocket() {
         } catch {
           return;
         }
-        if (!isTelemetryMessage(parsed)) return;
 
-        const { deviceId, timestamp, data } = parsed;
-        setRiders((prev) => ({
-          ...prev,
-          [deviceId]: { deviceId, ...data, updatedAt: timestamp * 1000 },
-        }));
+        if (isTelemetryMessage(parsed)) {
+          const { deviceId, timestamp, data } = parsed;
+          setRiders((prev) => ({
+            ...prev,
+            [deviceId]: { deviceId, ...data, updatedAt: timestamp * 1000 },
+          }));
+
+          if (data.batteryLevel <= LOW_BATTERY_THRESHOLD) {
+            if (!lowBattery.has(deviceId)) {
+              lowBattery.add(deviceId);
+              pushEvent({
+                kind: "low_battery",
+                deviceId,
+                title: "Low battery warning",
+                detail: `${deviceId} · Battery ${data.batteryLevel}%`,
+              });
+            }
+          } else {
+            lowBattery.delete(deviceId);
+          }
+          return;
+        }
+
+        if (isSosMessage(parsed)) {
+          const { deviceId, timestamp, status: sosStatus, location } = parsed;
+
+          if (sosStatus === "triggered") {
+            setSos((prev) =>
+              prev[deviceId]
+                ? prev
+                : {
+                    ...prev,
+                    [deviceId]: {
+                      deviceId,
+                      triggeredAt: timestamp * 1000,
+                      latitude: location.latitude,
+                      longitude: location.longitude,
+                      acknowledged: false,
+                    },
+                  }
+            );
+            if (!sosActive.has(deviceId)) {
+              sosActive.add(deviceId);
+              pushEvent({
+                kind: "sos",
+                deviceId,
+                title: "SOS triggered",
+                detail: `${deviceId} · Unacknowledged`,
+              });
+            }
+          } else {
+            setSos((prev) => {
+              const next = { ...prev };
+              delete next[deviceId];
+              return next;
+            });
+            if (sosActive.delete(deviceId)) {
+              pushEvent({
+                kind: "sos_resolved",
+                deviceId,
+                title: "SOS resolved",
+                detail: deviceId,
+              });
+            }
+          }
+        }
       };
 
       socket.onclose = () => {
@@ -71,5 +163,5 @@ export function useFleetSocket() {
     };
   }, []);
 
-  return { status, riders };
+  return { status, riders, sos, events, acknowledgeSos };
 }
