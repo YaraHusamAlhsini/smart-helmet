@@ -1,8 +1,11 @@
+import DeliveriesTable from "../components/DeliveriesTable";
+import EventLog from "../components/EventLog";
 import { FleetProvider } from "../components/FleetProvider";
 import LiveClock from "../components/LiveClock";
 import LiveFleet from "../components/LiveFleet";
 import RiderPanel from "../components/RiderPanel";
 import Sidebar from "../components/Sidebar";
+import SosCard from "../components/SosCard";
 import StatCards from "../components/StatCards";
 import TopBar from "../components/TopBar";
 
@@ -27,7 +30,12 @@ export default function Home() {
                 <StatCards />
                 <LiveFleet />
               </div>
-              <RiderPanel />
+              <div className="flex min-w-0 flex-col gap-5">
+                <RiderPanel />
+                <SosCard />
+              </div>
+              <DeliveriesTable />
+              <EventLog />
             </div>
           </main>
         </div>
