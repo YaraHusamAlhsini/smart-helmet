@@ -1,4 +1,5 @@
 import { Bell, ChevronDown, Search } from "lucide-react";
+import FleetStatus from "./FleetStatus";
 
 export default function TopBar() {
   return (
@@ -7,11 +8,7 @@ export default function TopBar() {
       <span className="text-xs tracking-wide">DISPATCH</span>
       <div className="h-8 w-px bg-white/25" />
 
-      <span className="flex items-center gap-2 rounded-full bg-accent px-4 py-1.5 text-sm font-medium text-ink">
-        <span className="h-2.5 w-2.5 rounded-full bg-brand" />
-        Fleet online
-      </span>
-      <span className="text-sm">24 active riders</span>
+      <FleetStatus />
 
       <div className="mx-auto flex w-full max-w-md items-center gap-3 rounded-full bg-white/15 px-5 py-2.5 text-sm text-white/80">
         <Search size={18} />

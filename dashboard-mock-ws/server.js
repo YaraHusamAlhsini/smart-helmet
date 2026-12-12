@@ -38,6 +38,20 @@ function telemetryOf(r) {
   });
 }
 
+function diagnosticsOf(r) {
+  return JSON.stringify({
+    type: "diagnostics",
+    deviceId: r.id,
+    timestamp: nowSeconds(),
+    status: "healthy",
+    components: {
+      mpu6050: "operational",
+      bluetooth: "connected",
+      microphone: "active",
+    },
+  });
+}
+
 function sosOf(r, status) {
   return JSON.stringify({
     type: "sos",
@@ -71,7 +85,10 @@ wss.on("connection", (socket) => {
 
   socket.on("close", () => console.log("client disconnected"));
 
-  riders.forEach((r) => socket.send(telemetryOf(r)));
+  riders.forEach((r) => {
+    socket.send(telemetryOf(r));
+    socket.send(diagnosticsOf(r));
+  });
   if (sosActive) socket.send(sosOf(riders[1], "triggered"));
 });
 
@@ -82,6 +99,10 @@ setInterval(() => {
     moveRider(r);
     broadcast(telemetryOf(r));
   });
+
+  if (cycle % 5 === 0) {
+    riders.forEach((r) => broadcast(diagnosticsOf(r)));
+  }
 
   if (cycle === 10) {
     sosActive = true;

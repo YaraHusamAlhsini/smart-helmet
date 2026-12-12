@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { LOW_BATTERY_THRESHOLD } from "./status";
 import {
+  isDiagnosticsMessage,
   isSosMessage,
   isTelemetryMessage,
+  type Diagnostics,
   type FleetEvent,
   type Rider,
   type SosAlert,
@@ -23,6 +25,7 @@ export function useFleetSocket() {
   const [riders, setRiders] = useState<Record<string, Rider>>({});
   const [sos, setSos] = useState<Record<string, SosAlert>>({});
   const [events, setEvents] = useState<FleetEvent[]>([]);
+  const [diagnostics, setDiagnostics] = useState<Record<string, Diagnostics>>({});
 
   const acknowledgeSos = useCallback((deviceId: string) => {
     setSos((prev) =>
@@ -95,6 +98,19 @@ export function useFleetSocket() {
           return;
         }
 
+        if (isDiagnosticsMessage(parsed)) {
+          const { deviceId, timestamp, status: diagStatus, components } = parsed;
+          setDiagnostics((prev) => ({
+            ...prev,
+            [deviceId]: {
+              status: diagStatus,
+              components,
+              updatedAt: timestamp * 1000,
+            },
+          }));
+          return;
+        }
+
         if (isSosMessage(parsed)) {
           const { deviceId, timestamp, status: sosStatus, location } = parsed;
 
@@ -163,5 +179,5 @@ export function useFleetSocket() {
     };
   }, []);
 
-  return { status, riders, sos, events, acknowledgeSos };
+  return { status, riders, sos, events, diagnostics, acknowledgeSos };
 }

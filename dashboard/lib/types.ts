@@ -88,3 +88,32 @@ export function isSosMessage(value: unknown): value is SosMessage {
     typeof loc.longitude === "number"
   );
 }
+export type DiagnosticsMessage = {
+  type: "diagnostics";
+  deviceId: string;
+  timestamp: number;
+  status: string;
+  components: Record<string, string>;
+};
+
+export type Diagnostics = {
+  status: string;
+  components: Record<string, string>;
+  updatedAt: number;
+};
+
+export function isDiagnosticsMessage(value: unknown): value is DiagnosticsMessage {
+  if (typeof value !== "object" || value === null) return false;
+  const msg = value as Record<string, unknown>;
+
+  if (msg.type !== "diagnostics") return false;
+  if (typeof msg.deviceId !== "string") return false;
+  if (typeof msg.timestamp !== "number") return false;
+  if (typeof msg.status !== "string") return false;
+
+  const comps = msg.components;
+  if (typeof comps !== "object" || comps === null) return false;
+  return Object.values(comps as Record<string, unknown>).every(
+    (v) => typeof v === "string"
+  );
+}
