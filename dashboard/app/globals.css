@@ -1,0 +1,42 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f8fafc;
+  --foreground: #121212;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-fredoka), system-ui, sans-serif;
+
+  --color-brand:  #0951a8;
+  --color-accent: #d9ef76;
+  --color-accent-soft: #e5f28a;
+  --color-ink: #121212;
+  --color-muted: #667085;
+  --color-map: #f1efe8;
+  --color-line: #d9dee8;
+  --color-panel-green: #e7f2bc;
+  --color-olive: #899c3d;
+  --color-olive-track: #d9e5ad;
+  --color-olive-dark: #4d6225;
+  --color-ink-blue: #202b3d;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-fredoka), system-ui, sans-serif;
+}
+.leaflet-tooltip.sos-tooltip {
+  background: #d9ef76;
+  border: 0;
+  color: #121212;
+  font-weight: 500;
+  box-shadow: none;
+}
+
+.leaflet-tooltip.sos-tooltip::before {
+  display: none;
+}
