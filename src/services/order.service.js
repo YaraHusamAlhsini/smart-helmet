@@ -3,7 +3,6 @@ const prisma = require('../prisma');
 
 const acceptOrder = async ({ orderId, userId }) => {
 
-    // Find the user
     const user = await prisma.user.findUnique({
         where: {
             id: userId
@@ -14,34 +13,28 @@ const acceptOrder = async ({ orderId, userId }) => {
         }
     });
 
-    // Check if user exists
     if (!user) {
         throw new Error('USER_NOT_FOUND');
     }
 
-    // Check user role
     if (user.role !== 'RIDER') {
         throw new Error('UNAUTHORIZED_ROLE');
     }
 
-    // Find the requested order
     const order = await prisma.order.findUnique({
         where: {
             id: orderId
         }
     });
 
-    // Check if order exists
     if (!order) {
         throw new Error('ORDER_NOT_FOUND');
     }
 
-    // Check if order is available
     if (order.status !== 'PENDING' || order.riderId !== null) {
         throw new Error('ORDER_NOT_AVAILABLE');
     }
 
-    // Accept the order and assign it to the rider
     const updatedOrder = await prisma.order.updateMany({
         where: {
             id: orderId,
@@ -54,7 +47,6 @@ const acceptOrder = async ({ orderId, userId }) => {
         }
     });
 
-    // Check if another rider accepted it first
     if (updatedOrder.count === 0) {
         throw new Error('ORDER_NOT_AVAILABLE');
     }
@@ -67,6 +59,49 @@ const acceptOrder = async ({ orderId, userId }) => {
     };
 };
 
+const rejectOrder = async ({ orderId, userId }) => {
+
+    const user = await prisma.user.findUnique({
+        where: {
+            id: userId
+        },
+        select: {
+            id: true,
+            role: true
+        }
+    });
+
+    if (!user) {
+        throw new Error('USER_NOT_FOUND');
+    }
+
+    if (user.role !== 'RIDER') {
+        throw new Error('UNAUTHORIZED_ROLE');
+    }
+
+    const order = await prisma.order.findUnique({
+        where: {
+            id: orderId
+        }
+    });
+
+    if (!order) {
+        throw new Error('ORDER_NOT_FOUND');
+    }
+
+    if (order.status !== 'PENDING' || order.riderId !== null) {
+        throw new Error('ORDER_NOT_AVAILABLE');
+    }
+
+    return {
+        success: true,
+        message: 'Order rejected successfully',
+        orderId,
+        status: 'PENDING'
+    };
+};
+
 module.exports = {
-    acceptOrder
+    acceptOrder,
+    rejectOrder
 };

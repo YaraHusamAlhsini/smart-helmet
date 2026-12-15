@@ -36,13 +36,15 @@ Set action and targetId to empty strings.
 Set confidence to 0.
 
 2. OPERATIONAL_COMMAND:
-For a clear delivery order command, identify the action
-and targetId from the user's message.
-Set reply to an empty string.
-Set confidence between 0 and 1.
+For clear delivery order commands:
+- Use action "accept" when the rider wants to accept an order.
+- Use action "reject" when the rider wants to reject an order.
+- Extract the exact order ID into targetId.
+- Never invent an order ID.
+- If the order ID is missing, do not create one.
+- Set reply to an empty string.
+- Set confidence between 0 and 1.
 
-Never invent an order ID.
-If the order ID is missing, do not create one.
 Return only data matching the required JSON structure.`
             },
             {

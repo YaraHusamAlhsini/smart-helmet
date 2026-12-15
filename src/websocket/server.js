@@ -1,11 +1,10 @@
 
 const WebSocket = require("ws");
-
 const { PrismaClient } = require("@prisma/client");
+
 const prisma = new PrismaClient();
 
 const clients = new Set();
-
 const lastBroadcast = new Map();
 
 // Create WebSocket Server
@@ -18,12 +17,10 @@ wss.on("connection", (socket) => {
     console.log("New client connected");
 
     socket.role = "unknown";
-    console.log("TEST: connection handler is working");
-
     clients.add(socket);
+
     console.log("Connected clients:", clients.size);
 
-    // Handle incoming messages
     socket.on("message", async (message) => {
         let payload;
 
@@ -34,24 +31,33 @@ wss.on("connection", (socket) => {
             return;
         }
 
+        // Register client role
         if (payload.type === "register") {
+            if (!["helmet", "dashboard"].includes(payload.role)) {
+                console.log("Invalid client role");
+                return;
+            }
+
             socket.role = payload.role;
+
             console.log("Client registered as:", socket.role);
             return;
         }
 
+        // Accept telemetry messages only
         if (payload.type !== "telemetry") {
             console.log("Unsupported message type");
             return;
         }
-        
+
         if (socket.role !== "helmet") {
             console.log("Only helmets can send telemetry");
             return;
         }
-        
+
         const { deviceId, timestamp, data } = payload;
-        
+
+        // Validate telemetry data
         if (
             typeof deviceId !== "string" ||
             !deviceId.trim() ||
@@ -72,9 +78,11 @@ wss.on("connection", (socket) => {
             console.log("Invalid telemetry payload");
             return;
         }
-        
+
         console.log("Valid telemetry received:", payload);
+
         try {
+            // Save telemetry to PostgreSQL
             await prisma.telemetryLog.create({
                 data: {
                     helmetId: deviceId,
@@ -85,23 +93,34 @@ wss.on("connection", (socket) => {
                     timestamp: new Date(timestamp * 1000)
                 }
             });
-        
+
             console.log("Telemetry saved to database");
+
+            // Send acknowledgment only after successful database save
+            if (socket.readyState === WebSocket.OPEN) {
+                socket.send(JSON.stringify({
+                    type: "telemetry_ack",
+                    deviceId,
+                    timestamp,
+                    status: "saved"
+                }));
+            }
+
         } catch (error) {
             console.log("Database save failed:", error.message);
             return;
         }
 
+        // Broadcast to dashboard clients
         const now = Date.now();
         const lastTime = lastBroadcast.get(deviceId) || 0;
 
         if (now - lastTime < 1000) {
-    return;
-}
+            return;
+        }
 
-lastBroadcast.set(deviceId, now);
+        lastBroadcast.set(deviceId, now);
 
-        // Broadcast message to dashboard clients
         for (const client of clients) {
             if (
                 client !== socket &&
@@ -120,4 +139,13 @@ lastBroadcast.set(deviceId, now);
         clients.delete(socket);
         console.log("Connected clients:", clients.size);
     });
+
+    socket.on("error", (error) => {
+        console.log("WebSocket client error:", error.message);
+    });
+});
+
+// Handle server errors
+wss.on("error", (error) => {
+    console.error("WebSocket server error:", error.message);
 });

@@ -1,11 +1,12 @@
 
 const { generateResponse } = require('../services/groq.service');
-const { acceptOrder } = require('../services/order.service');
+const { acceptOrder, rejectOrder } = require('../services/order.service');
 const prisma = require('../prisma');
 
 const chat = async (req, res) => {
     try {
         const userId = req.user.id;
+
         const {
             text,
             rawInput,
@@ -33,6 +34,13 @@ const chat = async (req, res) => {
                 You are J.A.R.V.I.S., the intelligent assistant
                 of the Smart Helmet System.
                 Respond helpfully and clearly to the rider.
+
+                For operational commands:
+                - Use action "accept" when the rider wants to accept an order.
+                - Use action "reject" when the rider wants to reject an order.
+                - Extract the exact order ID into targetId.
+                - Never invent an order ID.
+                - If the order ID is missing, do not create one.
             `
         });
 
@@ -42,14 +50,25 @@ const chat = async (req, res) => {
         if (result.type === 'CASUAL_CHAT') {
             action = 'casual_chat';
         } else if (result.type === 'OPERATIONAL_COMMAND') {
+
             if (result.action === 'accept') {
                 action = 'accept_delivery';
+                targetId = result.targetId;
+            } else if (result.action === 'reject') {
+                action = 'reject_delivery';
                 targetId = result.targetId;
             } else {
                 return res.status(400).json({
                     error: 'Unsupported operational action'
                 });
             }
+
+            if (!targetId) {
+                return res.status(400).json({
+                    error: 'Order ID is required'
+                });
+            }
+
         } else {
             return res.status(400).json({
                 error: 'Unknown AI response type'
@@ -97,6 +116,18 @@ const chat = async (req, res) => {
             });
         }
 
+        if (action === 'reject_delivery') {
+            const orderResult = await rejectOrder({
+                orderId: targetId,
+                userId
+            });
+
+            return res.status(200).json({
+                ...assistantCommand,
+                result: orderResult
+            });
+        }
+
     } catch (error) {
         console.error('AI Chat Error:', error.message);
 
@@ -109,7 +140,8 @@ const chat = async (req, res) => {
         if (
             error.name === 'APIConnectionTimeoutError' ||
             error.code === 'ETIMEDOUT' ||
-            error.code === 'ECONNABORTED'
+            error.code === 'ECONNABORTED' ||
+            error.message === 'Request timed out.'
         ) {
             return res.status(504).json({
                 error: 'AI service timeout'
@@ -136,7 +168,7 @@ const chat = async (req, res) => {
 
         if (error.message === 'UNAUTHORIZED_ROLE') {
             return res.status(403).json({
-                error: 'Only riders can accept delivery orders'
+                error: 'Only riders can process delivery orders'
             });
         }
 
