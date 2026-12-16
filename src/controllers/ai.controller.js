@@ -1,7 +1,8 @@
-
 const { generateResponse } = require('../services/groq.service');
 const { acceptOrder, rejectOrder } = require('../services/order.service');
 const prisma = require('../prisma');
+
+const VALID_VISOR_ACTIONS = ['OPEN', 'CLOSE', 'TINT', 'CLEAR'];
 
 const chat = async (req, res) => {
     try {
@@ -31,47 +32,77 @@ const chat = async (req, res) => {
         const result = await generateResponse({
             userText: userText.trim(),
             systemInstruction: `
-                You are J.A.R.V.I.S., the intelligent assistant
-                of the Smart Helmet System.
-                Respond helpfully and clearly to the rider.
+You are HELMET, the intelligent assistant of the Smart Helmet System.
+Respond helpfully, concisely, and clearly to the rider.
 
-                For operational commands:
-                - Use action "accept" when the rider wants to accept an order.
-                - Use action "reject" when the rider wants to reject an order.
-                - Extract the exact order ID into targetId.
-                - Never invent an order ID.
-                - If the order ID is missing, do not create one.
-            `
+Return strictly valid JSON matching this schema:
+{
+  "intent": "CASUAL_CHAT" | "OPERATIONAL_COMMAND",
+  "action_type": "CHAT" | "ACCEPT_ORDER" | "REJECT_ORDER" | "VISOR_CONTROL" | "SOS_ALERT",
+  "confidence": 0.0 to 1.0,
+  "language": "en" | "ar",
+  "payload": {
+    "order_id": string | null,
+    "reason": string | null,
+    "target": string | null,
+    "visor_action": "OPEN" | "CLOSE" | "TINT" | "CLEAR" | null,
+    "severity": string | null,
+    "notes": string | null
+  },
+  "speech_response": string
+}
+
+Rules:
+- For casual conversation, set intent to "CASUAL_CHAT", action_type to "CHAT", and all payload fields to null.
+- For accepting an order, set intent to "OPERATIONAL_COMMAND", action_type to "ACCEPT_ORDER", and extract the exact order ID into payload.order_id.
+- For rejecting an order, set intent to "OPERATIONAL_COMMAND", action_type to "REJECT_ORDER", and extract the exact order ID into payload.order_id.
+- Never invent an order ID. If missing, leave payload.order_id as null.
+- For visor controls, only use payload.visor_action values: OPEN, CLOSE, TINT, CLEAR.
+            `.trim()
         });
 
+        const {
+            intent,
+            action_type: actionType,
+            confidence,
+            language = 'en',
+            payload = {},
+            speech_response: speechResponse = ''
+        } = result;
+
         let action = '';
-        let targetId = '';
+        let targetId = payload.order_id || '';
 
-        if (result.type === 'CASUAL_CHAT') {
+        if (intent === 'CASUAL_CHAT') {
             action = 'casual_chat';
-        } else if (result.type === 'OPERATIONAL_COMMAND') {
-
-            if (result.action === 'accept') {
+        } else if (intent === 'OPERATIONAL_COMMAND') {
+            if (actionType === 'ACCEPT_ORDER') {
                 action = 'accept_delivery';
-                targetId = result.targetId;
-            } else if (result.action === 'reject') {
+            } else if (actionType === 'REJECT_ORDER') {
                 action = 'reject_delivery';
-                targetId = result.targetId;
+            } else if (actionType === 'VISOR_CONTROL') {
+                if (!payload.visor_action || !VALID_VISOR_ACTIONS.includes(payload.visor_action)) {
+                    return res.status(400).json({
+                        error: 'Invalid or missing visor_action. Must be OPEN, CLOSE, TINT, or CLEAR'
+                    });
+                }
+                action = 'visor_control';
+            } else if (actionType === 'SOS_ALERT') {
+                action = 'sos_alert';
             } else {
                 return res.status(400).json({
-                    error: 'Unsupported operational action'
+                    error: 'Unsupported operational action_type'
                 });
             }
 
-            if (!targetId) {
+            if ((action === 'accept_delivery' || action === 'reject_delivery') && !targetId) {
                 return res.status(400).json({
                     error: 'Order ID is required'
                 });
             }
-
         } else {
             return res.status(400).json({
-                error: 'Unknown AI response type'
+                error: 'Unknown AI response intent'
             });
         }
 
@@ -80,7 +111,7 @@ const chat = async (req, res) => {
                 riderId: userId,
                 transcript: userText.trim(),
                 intent: action,
-                confidence: result.confidence
+                confidence
             }
         });
 
@@ -90,18 +121,16 @@ const chat = async (req, res) => {
             timestamp: Math.floor(Date.now() / 1000),
             source,
             rawInput: userText.trim(),
-            intent: {
-                action,
-                targetId,
-                confidence: result.confidence
-            }
+            intent,
+            action_type: actionType,
+            confidence,
+            language,
+            payload,
+            speech_response: speechResponse
         };
 
-        if (result.type === 'CASUAL_CHAT') {
-            return res.status(200).json({
-                ...assistantCommand,
-                speechText: result.reply
-            });
+        if (intent === 'CASUAL_CHAT' || action === 'visor_control' || action === 'sos_alert') {
+            return res.status(200).json(assistantCommand);
         }
 
         if (action === 'accept_delivery') {

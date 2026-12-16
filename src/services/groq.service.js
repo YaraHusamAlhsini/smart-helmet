@@ -1,4 +1,3 @@
-
 const OpenAI = require('openai');
 
 const client = new OpenAI({
@@ -28,23 +27,24 @@ const generateResponse = async ({ userText, systemInstruction }) => {
                 role: 'system',
                 content: `${systemInstruction}
 
-You must classify the user's message.
+You must classify the user's message strictly into the required JSON structure.
 
 1. CASUAL_CHAT:
-For normal conversation, provide a helpful reply.
-Set action and targetId to empty strings.
-Set confidence to 0.
-
-2. OPERATIONAL_COMMAND:
-For clear delivery order commands:
-- Use action "accept" when the rider wants to accept an order.
-- Use action "reject" when the rider wants to reject an order.
-- Extract the exact order ID into targetId.
-- Never invent an order ID.
-- If the order ID is missing, do not create one.
-- Set reply to an empty string.
+- Set intent to "CASUAL_CHAT".
+- Set action_type to "CHAT".
+- Set all payload fields to null.
+- Provide a helpful, concise reply in speech_response.
 - Set confidence between 0 and 1.
 
+2. OPERATIONAL_COMMAND:
+- Set intent to "OPERATIONAL_COMMAND".
+- Use action_type "ACCEPT_ORDER" or "REJECT_ORDER" for delivery orders, and extract the exact order ID into payload.order_id. Never invent an order ID; if missing, set payload.order_id to null.
+- Use action_type "VISOR_CONTROL" for visor commands and set payload.visor_action to strictly one of: OPEN, CLOSE, TINT, CLEAR.
+- Use action_type "SOS_ALERT" for emergencies and populate payload.severity / payload.notes if mentioned.
+- Provide a brief confirmation or follow-up prompt in speech_response.
+- Set confidence between 0 and 1.
+
+Set language to "ar" for Arabic input or "en" for English input.
 Return only data matching the required JSON structure.`
             },
             {
@@ -56,37 +56,69 @@ Return only data matching the required JSON structure.`
         response_format: {
             type: 'json_schema',
             json_schema: {
-                name: 'jarvis_intent',
+                name: 'helmet_intent',
                 strict: true,
                 schema: {
                     type: 'object',
                     properties: {
-                        type: {
+                        intent: {
                             type: 'string',
                             enum: [
                                 'CASUAL_CHAT',
                                 'OPERATIONAL_COMMAND'
                             ]
                         },
-                        reply: {
-                            type: 'string'
-                        },
-                        action: {
-                            type: 'string'
-                        },
-                        targetId: {
-                            type: 'string'
+                        action_type: {
+                            type: 'string',
+                            enum: [
+                                'CHAT',
+                                'ACCEPT_ORDER',
+                                'REJECT_ORDER',
+                                'VISOR_CONTROL',
+                                'SOS_ALERT'
+                            ]
                         },
                         confidence: {
                             type: 'number'
+                        },
+                        language: {
+                            type: 'string',
+                            enum: ['en', 'ar']
+                        },
+                        payload: {
+                            type: 'object',
+                            properties: {
+                                order_id: { type: ['string', 'null'] },
+                                reason: { type: ['string', 'null'] },
+                                target: { type: ['string', 'null'] },
+                                visor_action: {
+                                    type: ['string', 'null'],
+                                    enum: ['OPEN', 'CLOSE', 'TINT', 'CLEAR', null]
+                                },
+                                severity: { type: ['string', 'null'] },
+                                notes: { type: ['string', 'null'] }
+                            },
+                            required: [
+                                'order_id',
+                                'reason',
+                                'target',
+                                'visor_action',
+                                'severity',
+                                'notes'
+                            ],
+                            additionalProperties: false
+                        },
+                        speech_response: {
+                            type: 'string'
                         }
                     },
                     required: [
-                        'type',
-                        'reply',
-                        'action',
-                        'targetId',
-                        'confidence'
+                        'intent',
+                        'action_type',
+                        'confidence',
+                        'language',
+                        'payload',
+                        'speech_response'
                     ],
                     additionalProperties: false
                 }
