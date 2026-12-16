@@ -4,8 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "postinstall": "prisma skills sync || exit 0"
+    "test": "echo \"Error: no test specified\" && exit 1"
   },
   "repository": {
     "type": "git",
@@ -20,11 +19,24 @@
   },
   "homepage": "https://github.com/YaraHusamAlhsini/smart-helmet#readme",
   "devDependencies": {
-    "@prisma/client": "^6.19.3",
-    "prisma": "^6.19.3"
-  },
+  "prisma": "^6.19.3"
+},
   "dependencies": {
+    "@google/genai": "^3.6.1",
     "@prisma/orm-postgres": "^8.0.0-rc.20",
-    "dotenv": "^18.0.9"
+    "@prisma/client": "^6.19.3",
+    "bcryptjs": "^3.0.3",
+    "dotenv": "^18.0.9",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "openai": "^7.63.0",
+    "ws": "^8.22.1"
+  },
+  "allowScripts": {
+    "@prisma/client@6.19.3": true,
+    "@prisma/engines@6.19.3": true,
+    "esbuild@0.28.2": true,
+    "prisma@6.19.3": true,
+    "protobufjs@7.6.6": true
   }
 }
